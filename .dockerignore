@@ -1,0 +1,16 @@
+.git
+.venv
+**/.venv
+node_modules
+**/node_modules
+**/dist
+__pycache__
+**/__pycache__
+.pytest_cache
+**/.pytest_cache
+.phase06-private
+.tmp-pdf-review
+*.log
+.env
+.env.*
+!.env.example

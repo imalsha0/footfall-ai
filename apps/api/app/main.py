@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Any, Callable
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from app.api.routes import create_router
 from app.api.upload_limit import UploadLimitMiddleware
@@ -76,6 +78,12 @@ def create_app(
             status_code=500,
             content={"error": {"code": "INTERNAL_ERROR", "message": "Request could not be completed."}},
         )
+
+    # A production container can serve the built Vite app from the same origin
+    # as the API. During local development Vite serves the frontend instead.
+    web_dist = Path(__file__).resolve().parents[2] / "web" / "dist"
+    if web_dist.is_dir():
+        app.mount("/", StaticFiles(directory=web_dist, html=True), name="web")
 
     return app
 
