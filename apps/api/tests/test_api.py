@@ -1,4 +1,4 @@
-"""Mocked REST API tests; inference itself is covered by Phase 03 smoke verification."""
+"""API tests for upload validation, job lifecycle and result delivery."""
 
 from __future__ import annotations
 

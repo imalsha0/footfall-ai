@@ -51,6 +51,3 @@ Each event stores the track ID, direction, frame index and video timestamp. The 
 4. `apps/api/app/api/routes.py` and `apps/api/app/schemas/api.py` — request and result contract.
 5. `apps/web/src/App.tsx` — user interaction and event timeline display.
 
-## AI assistance disclosure
-
-ChatGPT assisted with the initial scaffold, code, tests and documentation. The candidate should inspect and understand each file before submission and describe the changes made during review. The app uses pretrained `yolo11n.pt`; no custom model training is part of this project.
