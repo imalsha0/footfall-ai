@@ -1,0 +1,16 @@
+{
+  "name": "@footfall/web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": { "dev": "vite", "build": "tsc -b && vite build", "test": "node src/logic.test.mjs && node src/api-core.test.mjs && node src/upload-limits.test.mjs" },
+  "dependencies": { "react": "19.2.0", "react-dom": "19.2.0", "tailwindcss": "4.3.3" },
+  "devDependencies": {
+    "@types/react": "19.2.2",
+    "@types/react-dom": "19.2.2",
+    "@vitejs/plugin-react": "5.0.4",
+    "@tailwindcss/vite": "4.3.3",
+    "typescript": "5.9.3",
+    "vite": "7.1.12"
+  }
+}
