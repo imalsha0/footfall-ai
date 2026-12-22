@@ -37,7 +37,7 @@ Open the URL printed by Vite, usually `http://localhost:5173`. The API uses temp
 2. The user places endpoints A and B on the preview, chooses the IN direction and sets a small crossing buffer.
 3. `POST /api/v1/jobs` starts a background job. The API creates a fresh YOLO model and tracker state for that upload.
 4. Each frame is processed with YOLO person class `0` and ByteTrack. The bottom-center of each tracked bounding box is used as the person's ground-contact estimate.
-5. The line counter confirms a crossing only after the same track moves from one side of the buffer to the other. It records an event and increments IN or OUT.
+5. The line counter confirms a crossing only after the same track moves from one side of the buffer to the other. It records an event and increments IN or OUT. The Streamlit app can also suppress repeated same-direction crossings for the same tracker ID during a configurable cooldown; opposite-direction crossings remain countable.
 6. The API writes an H.264 annotated MP4 and timestamped event data. The browser polls job status, then updates totals as the reviewer seeks through the result.
 
 See [the architecture and counting notes](docs/architecture-and-counting.md) for a guided tour of the folders and the exact crossing rule.
@@ -81,4 +81,4 @@ The test suite uses synthetic tracks to check direction, completed crossings, re
 
 ## AI and external code disclosure
 
-ChatGPT assisted with the initial project scaffold, application code, tests and documentation. The candidate should review and be able to explain the current code, especially `apps/api/app/vision/counter.py`, `apps/api/app/vision/video_processor.py`, and `apps/api/app/services/job_manager.py`. The pretrained YOLO weights are the external model dependency. No reference-video ground truth or accuracy result is claimed in this repository yet.
+ChatGPT assisted with the initial project scaffold, application code, tests and documentation. The candidate should review and be able to explain the current code, especially `apps/api/app/vision/counter.py`, `apps/api/app/vision/video_processor.py`, and `apps/api/app/services/job_manager.py`. The crossing logic confirms line intersections, determines IN/OUT direction and can suppress same-track, same-direction repeats during a configurable cooldown. The pretrained YOLO weights are the external model dependency. No reference-video ground truth or accuracy result is claimed in this repository yet.

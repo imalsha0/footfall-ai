@@ -157,6 +157,15 @@ if video_id:
             by = st.number_input("B · Y", 0.0, 1.0, 0.50, 0.01, key="by")
         entry_direction = st.selectbox("Direction counted as IN", ["+ side to − side", "− side to + side"])
         buffer_px = st.number_input("Crossing buffer (source pixels)", 0, 120, 6, 1)
+        repeat_cooldown = st.number_input(
+            "Repeat-count cooldown (same track and direction, seconds)",
+            min_value=0.0,
+            max_value=30.0,
+            value=2.0,
+            step=0.5,
+            help="A repeated crossing by the same tracker ID in the same direction is ignored during this interval. Opposite-direction crossings still count. Set to 0 to disable.",
+        )
+        st.caption("Same-direction repeats for one track ID are ignored during this interval. Opposite-direction crossings still count.")
     with preview_col:
         preview = counting_line_preview(video.preview_path, (ax, ay), (bx, by))
         st.image(preview, caption="Yellow line = counting boundary · A and B = endpoints", use_container_width=True)
@@ -168,6 +177,7 @@ if video_id:
                     end=(bx, by),
                     deadband_px=float(buffer_px),
                     positive_to_negative_is_in=entry_direction == "+ side to − side",
+                    same_direction_cooldown_seconds=float(repeat_cooldown),
                 )
                 job = manager.submit(video_id, boundary)
                 st.session_state.job_id = job.job_id

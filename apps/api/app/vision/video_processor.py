@@ -36,6 +36,8 @@ class BoundaryConfig:
     deadband_fraction_of_height: float = 6 / 720
     positive_to_negative_is_in: bool = True
     deadband_px: float | None = None
+    same_direction_cooldown_seconds: float = 0.0
+
     def __post_init__(self) -> None:
         for name, point in (("start", self.start), ("end", self.end)):
             if len(point) != 2 or not all(math.isfinite(value) and 0 <= value <= 1 for value in point):
@@ -46,6 +48,9 @@ class BoundaryConfig:
             raise ValueError("deadband_fraction_of_height must be finite and non-negative")
         if self.deadband_px is not None and (not math.isfinite(self.deadband_px) or self.deadband_px < 0):
             raise ValueError("deadband_px must be finite and non-negative")
+        if not math.isfinite(self.same_direction_cooldown_seconds) or self.same_direction_cooldown_seconds < 0:
+            raise ValueError("same_direction_cooldown_seconds must be finite and non-negative")
+
     def to_pixel_line(self, width: int, height: int) -> CountingLine:
         if width < 2 or height < 2:
             raise ValueError("source frame must be at least 2 by 2 pixels")
@@ -161,7 +166,11 @@ class VideoProcessor:
             if not math.isfinite(fps) or fps <= 0 or width < 2 or height < 2:
                 raise VideoProcessingError("input video has invalid frame size or frame rate")
             pixel_line = boundary.to_pixel_line(width, height)
-            counter = LineCounter(pixel_line, max_gap_frames=self.max_gap_frames)
+            counter = LineCounter(
+                pixel_line,
+                max_gap_frames=self.max_gap_frames,
+                same_direction_cooldown_seconds=boundary.same_direction_cooldown_seconds,
+            )
 
             writer = cv2.VideoWriter(
                 str(raw_path), cv2.VideoWriter_fourcc(*"mp4v"), fps, (width, height)

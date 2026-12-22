@@ -34,6 +34,34 @@ class LineCounterTests(unittest.TestCase):
         self.assertEqual([first[0].direction, second[0].direction], [Direction.IN, Direction.OUT])
         self.assertEqual((self.counter.in_count, self.counter.out_count), (1, 1))
 
+    def test_same_direction_cooldown_suppresses_repeats_but_allows_reverse(self) -> None:
+        counter = LineCounter(
+            CountingLine((0, 0), (10, 0), 1, positive_to_negative_is_in=False),
+            same_direction_cooldown_seconds=1.0,
+        )
+        counter.update(0, 0.0, {1: (5, -3)})
+        first_in = counter.update(1, 0.1, {1: (5, 3)})
+        first_out = counter.update(2, 0.2, {1: (5, -3)})
+        repeated_in = counter.update(3, 0.3, {1: (5, 3)})
+        later_out = counter.update(13, 1.3, {1: (5, -3)})
+
+        self.assertEqual(first_in[0].direction, Direction.IN)
+        self.assertEqual(first_out[0].direction, Direction.OUT)
+        self.assertEqual(repeated_in, ())
+        self.assertEqual(later_out[0].direction, Direction.OUT)
+        self.assertEqual((counter.in_count, counter.out_count), (1, 2))
+
+    def test_same_direction_cooldown_is_cleared_by_reset(self) -> None:
+        counter = LineCounter(
+            CountingLine((0, 0), (10, 0), 1, positive_to_negative_is_in=False),
+            same_direction_cooldown_seconds=10.0,
+        )
+        counter.update(0, 0.0, {1: (5, -3)})
+        self.assertEqual(counter.update(1, 0.1, {1: (5, 3)})[0].direction, Direction.IN)
+        counter.reset()
+        counter.update(0, 0.0, {1: (5, -3)})
+        self.assertEqual(counter.update(1, 0.1, {1: (5, 3)})[0].direction, Direction.IN)
+
     def test_crossing_outside_finite_endpoints_is_ignored(self) -> None:
         self.update(0, {1: (14, -3)})
         self.assertEqual(self.update(1, {1: (14, 3)}), ())

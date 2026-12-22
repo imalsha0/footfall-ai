@@ -91,15 +91,27 @@ class LineCounter:
     A track starts without an event. Points inside the deadband retain the last
     stable side. A later point beyond the opposite edge counts only when the
     observed motion intersects the finite line segment. A long ID gap resets
-    that track to avoid inferring crossings through an occlusion.
+    that track to avoid inferring crossings through an occlusion. An optional
+    cooldown suppresses repeated events with the same track ID and direction
+    while leaving opposite-direction events eligible.
     """
 
-    def __init__(self, line: CountingLine, *, max_gap_frames: int = 12) -> None:
+    def __init__(
+        self,
+        line: CountingLine,
+        *,
+        max_gap_frames: int = 12,
+        same_direction_cooldown_seconds: float = 0.0,
+    ) -> None:
         if max_gap_frames < 0:
             raise ValueError("max_gap_frames must be non-negative")
+        if not isfinite(same_direction_cooldown_seconds) or same_direction_cooldown_seconds < 0:
+            raise ValueError("same_direction_cooldown_seconds must be finite and non-negative")
         self.line = line
         self.max_gap_frames = max_gap_frames
+        self.same_direction_cooldown_seconds = same_direction_cooldown_seconds
         self._tracks: dict[Hashable, _TrackState] = {}
+        self._recent_crossings: dict[tuple[Hashable, Direction], float] = {}
         self._last_frame = -1
         self._last_timestamp = -1.0
         self.in_count = 0
@@ -117,6 +129,15 @@ class LineCounter:
             raise ValueError("timestamp_seconds must be finite and non-decreasing")
         if len(anchors) != len(set(anchors)):
             raise ValueError("track IDs must be unique within a frame")
+
+        if self.same_direction_cooldown_seconds > 0:
+            expired_crossings = [
+                key
+                for key, counted_at in self._recent_crossings.items()
+                if timestamp_seconds - counted_at >= self.same_direction_cooldown_seconds
+            ]
+            for key in expired_crossings:
+                del self._recent_crossings[key]
 
         for track_id, anchor in anchors.items():
             try:
@@ -147,11 +168,19 @@ class LineCounter:
                 if state.pending_crossing:
                     positive_to_negative = state.stable_side is Side.POSITIVE and side is Side.NEGATIVE
                     direction = Direction.IN if positive_to_negative == self.line.positive_to_negative_is_in else Direction.OUT
-                    events.append(CrossingEvent(track_id, direction, frame_index, timestamp_seconds, state.stable_side, side))
-                    if direction is Direction.IN:
-                        self.in_count += 1
-                    else:
-                        self.out_count += 1
+                    crossing_key = (track_id, direction)
+                    last_counted_at = self._recent_crossings.get(crossing_key)
+                    if (
+                        last_counted_at is None
+                        or timestamp_seconds - last_counted_at >= self.same_direction_cooldown_seconds
+                    ):
+                        events.append(CrossingEvent(track_id, direction, frame_index, timestamp_seconds, state.stable_side, side))
+                        if self.same_direction_cooldown_seconds > 0:
+                            self._recent_crossings[crossing_key] = timestamp_seconds
+                        if direction is Direction.IN:
+                            self.in_count += 1
+                        else:
+                            self.out_count += 1
                 state.stable_side = side
                 state.pending_crossing = False
             elif state.stable_side is None and side is not None:
@@ -169,6 +198,7 @@ class LineCounter:
     def reset(self) -> None:
         """Clear track and count state for a fresh video/job."""
         self._tracks.clear()
+        self._recent_crossings.clear()
         self._last_frame = -1
         self._last_timestamp = -1.0
         self.in_count = 0
