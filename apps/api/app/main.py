@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Any, Callable
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from app.api.routes import create_router
 from app.api.upload_limit import UploadLimitMiddleware
@@ -64,18 +66,17 @@ def create_app(
         )
 
     @app.exception_handler(RequestValidationError)
-    async def request_validation_handler(_: Request, __: RequestValidationError) -> JSONResponse:
-        return JSONResponse(
-            status_code=422,
-            content={"error": {"code": "INVALID_CONFIGURATION", "message": "Request fields failed validation."}},
-        )
+    async def request_validation_handler(_: Request, __: Exception) -> JSONResponse:
+        return JSONResponse(status_code=422, content={"error": {"code": "INVALID_CONFIGURATION", "message": "Request fields failed validation."}})
 
     @app.exception_handler(Exception)
     async def unexpected_error_handler(_: Request, __: Exception) -> JSONResponse:
-        return JSONResponse(
-            status_code=500,
-            content={"error": {"code": "INTERNAL_ERROR", "message": "Request could not be completed."}},
-        )
+        return JSONResponse(status_code=500, content={"error": {"code": "INTERNAL_ERROR", "message": "Request could not be completed."}})
+
+    # Serve the built frontend from the same origin in production containers.
+    web_dist = Path(__file__).resolve().parents[2] / "web" / "dist"
+    if web_dist.is_dir():
+        app.mount("/", StaticFiles(directory=web_dist, html=True), name="web")
 
     return app
 
