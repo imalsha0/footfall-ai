@@ -7,6 +7,7 @@ import uuid
 from pathlib import Path
 
 import streamlit as st
+from PIL import Image, ImageDraw
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 API_ROOT = PROJECT_ROOT / "apps" / "api"
@@ -39,6 +40,35 @@ def runtime() -> tuple[AppSettings, JobManager]:
 
 
 settings, manager = runtime()
+
+
+def counting_line_preview(
+    image_path: Path,
+    start: tuple[float, float],
+    end: tuple[float, float],
+) -> Image.Image:
+    """Draw the current normalized counting line over the first video frame."""
+    image = Image.open(image_path).convert("RGB")
+    draw = ImageDraw.Draw(image)
+    width, height = image.size
+    point_a = (round(start[0] * (width - 1)), round(start[1] * (height - 1)))
+    point_b = (round(end[0] * (width - 1)), round(end[1] * (height - 1)))
+    stroke = max(4, round(min(width, height) * 0.009))
+    radius = max(8, round(min(width, height) * 0.018))
+
+    # A dark outline keeps the yellow boundary visible over both bright and dark frames.
+    draw.line((point_a, point_b), fill="#101010", width=stroke + 4)
+    draw.line((point_a, point_b), fill="#FFD400", width=stroke)
+    for point, color, label in ((point_a, "#00E676", "A"), (point_b, "#FF5252", "B")):
+        x, y = point
+        draw.ellipse(
+            (x - radius, y - radius, x + radius, y + radius),
+            fill=color,
+            outline="#101010",
+            width=max(2, stroke // 2),
+        )
+        draw.text((x + radius + 3, y - radius), label, fill="#FFFFFF", stroke_width=2, stroke_fill="#101010")
+    return image
 
 st.title("Footfall AI")
 st.caption("Upload an MP4, place a counting line, and review tracked IN and OUT crossings.")
@@ -113,10 +143,9 @@ if video_id:
 
     st.subheader("Counting line")
     preview_col, settings_col = st.columns([1.45, 1])
-    with preview_col:
-        st.image(str(video.preview_path), caption="First frame. Set the line coordinates beside it.", use_container_width=True)
     with settings_col:
-        st.markdown("Set each endpoint as a fraction of the frame: **0** is the left/top edge and **1** is the right/bottom edge.")
+        st.markdown("Adjust the endpoints here and watch the yellow counting line move on the video frame.")
+        st.caption("Coordinates are frame fractions: 0 is the left/top edge and 1 is the right/bottom edge.")
         a_col, b_col = st.columns(2)
         with a_col:
             st.markdown("**Endpoint A**")
@@ -128,6 +157,10 @@ if video_id:
             by = st.number_input("B · Y", 0.0, 1.0, 0.50, 0.01, key="by")
         entry_direction = st.selectbox("Direction counted as IN", ["+ side to − side", "− side to + side"])
         buffer_px = st.number_input("Crossing buffer (source pixels)", 0, 120, 6, 1)
+    with preview_col:
+        preview = counting_line_preview(video.preview_path, (ax, ay), (bx, by))
+        st.image(preview, caption="Yellow line = counting boundary · A and B = endpoints", use_container_width=True)
+    with settings_col:
         if st.button("Analyze video", type="primary", key="analyze-video", disabled=bool(st.session_state.get("job_id"))):
             try:
                 boundary = BoundaryConfig(
